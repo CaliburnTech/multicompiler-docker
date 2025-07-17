@@ -50,7 +50,7 @@ clang++ \
   -mllvm -randomize-function-list \
   -Xclang -nop-insertion \
   -o output2.bin \ 
-  source.c 
+  source.cpp 
 ```
 
 3. Check if the binaries are different using the ```diff``` command
