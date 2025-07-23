@@ -72,7 +72,7 @@ WORKDIR /opt/llvm-src
 RUN mkdir /opt/llvm-build 
 WORKDIR /opt/llvm-build
 RUN cmake /opt/llvm-src \
-  -DLLVM_TARGETS_TO_BUILD="AArch64" \
+  -DLLVM_TARGETS_TO_BUILD="x86" \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_INSTALL_PREFIX=/opt/llvm-install \
   -DLLVM_BINUTILS_INCDIR=/opt/binutils-install/include \
