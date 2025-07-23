@@ -69,9 +69,9 @@ RUN make install
 
 #Setup build directories
 WORKDIR /opt/llvm-src
-RUN mkdir build 
-WORKDIR /opt/llvm-src/build
-RUN cmake .. \
+RUN mkdir /opt/llvm-build 
+WORKDIR /opt/llvm-build
+RUN cmake /opt/llvm-src \
   -DLLVM_TARGETS_TO_BUILD="AArch64" \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_INSTALL_PREFIX=/opt/llvm-install \
