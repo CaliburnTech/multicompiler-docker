@@ -1,8 +1,7 @@
-
 # Dockerfile based on instructions at: https://github.com/securesystemslab/multicompiler
 
-# Use Ubuntu 18.04 as base (adjust if needed)
-FROM ubuntu:18.04
+# Use debian:bullseye
+FROM debian:bullseye
 
 # Avoid interactive prompts during build
 ENV DEBIAN_FRONTEND=noninteractive
@@ -13,6 +12,7 @@ RUN apt-get update && apt-get install -y \
   cmake \
   git \
   python2.7 \
+  libpcre3-dev \
   zlib1g-dev \
   libedit-dev \
   libncurses5-dev \
@@ -24,12 +24,31 @@ RUN apt-get update && apt-get install -y \
   bison \
   texinfo \
   patch \
-  libssl1.0.0 \
-  libssl1.0-dev \
   && apt-get clean
 
-  #binutils \
-  #binutils-dev \
+RUN apt-get update && apt-get install -y \
+  gcc-arm-linux-gnueabihf \
+  libc6-dev-armhf-cross \
+  g++-arm-linux-gnueabihf \
+  libgcc-9-dev-armhf-cross
+
+
+# Copy pre-fetched legacy OpenSSL packages
+COPY libssl1.0/libssl1.0-dev_1.0.2n-1ubuntu5.13_arm64.deb . 
+COPY libssl1.0/libssl1.0.0_1.0.2n-1ubuntu5.13_arm64.deb .
+
+# Install them manually
+RUN dpkg -i libssl1.0-dev_1.0.2n-1ubuntu5.13_arm64.deb libssl1.0.0_1.0.2n-1ubuntu5.13_arm64.deb \
+    || apt-get install -yf
+
+# Cleanup
+RUN rm -f libssl1.0*.deb
+
+# Install the GCC ABI for ARM 
+RUN apt-get update && apt-get install -y \
+  gcc-arm-linux-gnueabihf \
+  libc6-dev-armhf-cross \
+  binutils-arm-linux-gnueabihf
 
 # Make sure python points to python2.7
 RUN ln -sf /usr/bin/python2.7 /usr/bin/python
@@ -54,15 +73,19 @@ RUN git clone --depth 1 https://github.com/securesystemslab/poolalloc.git llvm-s
 #Use binutils 2.26
 RUN git clone --depth 1 https://github.com/securesystemslab/binutils.git binutils-src
 
+#Patch depreceated include in gold/errors.h 
+RUN sed -i '/#include "gold-threads.h"/a #include <string>' /opt/binutils-src/gold/errors.h
+
 #Compile binutils with the ld.gold plugin using the SecureSystemsLab patched binutils
 RUN mkdir /opt/binutils-build 
 WORKDIR /opt/binutils-build
-RUN ../binutils-src/configure --prefix=/opt/binutils-install \
-             	--enable-gold \
-             	--enable-plugins \
-             	--disable-werror \
-	     	--disable-gdb \
- 	     	--disable-sim \
+RUN ../binutils-src/configure \
+        --prefix=/opt/binutils-install \
+        --enable-gold \
+        --enable-plugins \
+        --disable-werror \
+	    --disable-gdb \
+ 	    --disable-sim \
 		--disable-nls
 RUN make -j$(nproc)
 RUN make install
@@ -72,7 +95,7 @@ WORKDIR /opt/llvm-src
 RUN mkdir /opt/llvm-build 
 WORKDIR /opt/llvm-build
 RUN cmake /opt/llvm-src \
-  -DLLVM_TARGETS_TO_BUILD="arm" \
+  -DLLVM_TARGETS_TO_BUILD="ARM;AArch64" \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_INSTALL_PREFIX=/opt/llvm-install \
   -DLLVM_BINUTILS_INCDIR=/opt/binutils-install/include \
@@ -82,6 +105,12 @@ RUN cmake /opt/llvm-src \
 
 RUN make -j$(nproc)
 RUN make install
+
+#Create a fake SYSROOT to fix linker inconsistency 
+RUN mkdir -p /opt/arm-sysroot
+RUN ln -s /usr/arm-linux-gnueabihf/lib /opt/arm-sysroot/lib
+RUN ln -s /usr/arm-linux-gnueabihf /opt/arm-sysroot/usr
+RUN ln -s /usr/lib/gcc-cross /opt/arm-sysroot/usr/lib/gcc
 
 # Add the build binarires (including clang) to the PATH
 ENV PATH="/opt/llvm-install/bin:${PATH}"
