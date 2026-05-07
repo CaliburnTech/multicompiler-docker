@@ -1,16 +1,49 @@
-# llvm_multicompiler
-
-## Description
-llvm_multicompiler is the repository for testing and implementing the LLVM Multicompiler for binary diversification of ARIA firmware. 
 
 ## multicompiler-docker
-The multicompiler-docker folder includes a Docker container, associated files, and instructions to build and run the container and compile with clang.
+This project is a docker environment for the UC Irvine / Secure Systems Lab Multicompiler
 
-# 25 July Demo
-- The **Threshold** for the 25 July demo is ARIA firmware is compiled by the LLVM Multicompiler.
-- The **Objective** for the 25 July demo is ARIA firmware is compiled by the LLVM Multicompiler and two other diversified copies.
+The project hasn't been maintained in many years, so the build enviornment depends on old libraries and environments until it can be updated to current. 
 
-## Diversification Steps for Demo
+The multicompiler-docker projecxt includes a Docker container, associated files, and instructions to build and run the container and compile with clang.
+
+## System Specific Dockerfile Changes
+Note: Some commands in the Dockerfile are specific to system architecture. 
+- Lines 41-43: Uncomment the line relevant to your system architecture
+```
+# The libcrypto library might be in /usr/lib/x86_64-linux-gnu; create a symlink in /usr/lib.
+# RUN ln -s /usr/lib/x86_64-linux-gnu/libcrypto.so.1.0.0 /usr/lib/libcrypto.so.1.0.0 || true
+# RUN ln -s /usr/lib/aarch64-linux-gnu/libcrypto.so.1.0.0 /usr/lib/libcrypto.so.1.0.0 || true  
+```
+- Line 75: Change the DLLVM_TARGETS_TO_BUILD to match your system architecture
+```
+-DLLVM_TARGETS_TO_BUILD="X86" \ # For x86
+```
+or
+```
+-DLLVM_TARGETS_TO_BUILD="AArch64" \ # For ARM
+```
+## Build
+To build the docker image: 
+```
+./build.sh 
+```
+or
+```
+docker build -t multicompiler .
+```
+
+## Run
+To run and mount a workspace directory: 
+```
+./run.sh
+```
+or
+``` 
+docker run -it -v $(pwd)/workspace:/workspace multicompiler
+```
+
+## Compile
+
 1. Compile the C/C++ file normally
 
 For C (replace output with name of output file and source with name of source file):
@@ -23,9 +56,8 @@ For C++ (replace output with name of output file and source with name of source 
 clang++ -o output.bin source.cpp
 ```
 
-2. Compile the file again using the diversification options as specified in the [multicompiler-docker folder](https://code.fathom5.cutie.services/aria/llvm_multicompiler/-/blob/main/multicompiler-docker/README.md)
+2. Compile the file again using the diversification options 
 
-For C (replace output2 with name of output file and source with name of source file):
 ```
 clang \
   -fno-stack-protector \
@@ -35,7 +67,7 @@ clang \
   -mllvm -shuffle-globals \
   -mllvm -randomize-function-list \
   -Xclang -nop-insertion \
-  -o output2.bin \ 
+  -o output.bin \ 
   source.c 
 ```
 
@@ -53,7 +85,22 @@ clang++ \
   source.cpp 
 ```
 
-3. Check if the binaries are different using the ```diff``` command
+
+LTO may need additional pre-requisites installed
+```
+clang \
+    -flto \
+    -Wl,-plugin-opt=random-seed="$SEED" \
+    -Wl,-plugin-opt=randomize-function-list \
+    -Wl,-plugin-opt=randomize-machine-registers \
+    -Wl,-plugin-opt=shuffle-stack-frames \
+    -Wl,-plugin-opt=shuffle-globals \
+    -Wl,-plugin-opt=nop-insertion \
+    -o output.bin \
+    source.c
+```
+
+Check if the binaries are different using the ```diff``` command
 ```
 diff output.bin output2.bin
 ```
@@ -64,7 +111,7 @@ Binary files output.bin and output2.bin differ
 ```
 Repeat the process for as many diversified versions needed. 
 
-Diversification metrics will be identified in the future to determine if the diversification is sufficient for ARIA firmware to prevent ROP attacks.
+Diversification metrics will be identified in the future to determine if the diversification is sufficient to prevent ROP attacks.
 
 ## Documentation
 - [The LLVM Compiler Infrastructure](https://llvm.org/)
